@@ -50,6 +50,7 @@ bin/console cache:clear
 |---|---|
 | Secondary properties | Property groups that are secondary. All other properties are primary. |
 | Hide secondary values … | On: non-matching or sold-out secondary values are removed. Off: they are greyed out. |
+| Hierarchy … | Off (default). On: each property only depends on the properties displayed before it (primary properties first, then secondary ones), e.g. straightness > spine > weight class. Greyed-out values cannot be clicked, and switching a value never changes the values before it. |
 | Hide secondary properties in the product filter … | On (default): secondary properties are not shown in the product filter of category listings and search results. |
 | Exclude secondary values from the product search | On (default): searching for a secondary value does not find the product. Only the "All sales channels" value is used, because the search index is shared. |
 

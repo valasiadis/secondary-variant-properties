@@ -51,14 +51,38 @@ final class FindProductVariantRouteDecoratorTest extends TestCase
         static::assertSame('DEFAULT', $this->find(['S' => 's1', 'P' => 'p1'], 'P'));
     }
 
+    public function testHierarchyKeepsHigherLevelsAndChoosesAvailableLowerValues(): void
+    {
+        static::assertSame('v4', $this->find(['S' => 's1', 'P' => 'p2', 'W' => 'w1'], 'P', hierarchical: true));
+        static::assertSame('v2', $this->find(['S' => 's1', 'P' => 'p1', 'W' => 'w2'], 'S', hierarchical: true));
+        // s1/p1/w4 does not exist: p1 is kept, w1 is the first value
+        static::assertSame('v1', $this->find(['S' => 's1', 'P' => 'p1', 'W' => 'w4'], 'S', hierarchical: true));
+    }
+
+    public function testHierarchyNeverChangesHigherLevel(): void
+    {
+        // s2/p2 does not exist: stay on s2 instead of changing the straightness
+        static::assertSame('v5', $this->find(['S' => 's2', 'P' => 'p2', 'W' => 'w4'], 'P', hierarchical: true));
+    }
+
+    public function testHierarchySwitchingTopLevelAdjustsLowerPrimary(): void
+    {
+        static::assertSame('v5', $this->find(['S' => 's2', 'P' => 'p2', 'W' => 'w3'], 'S', hierarchical: true));
+    }
+
+    public function testHierarchyIgnoresOrderOfSecondaryInRequest(): void
+    {
+        static::assertSame('v4', $this->find(['W' => 'w1', 'S' => 's1', 'P' => 'p2'], 'P', hierarchical: true));
+    }
+
     /**
      * @param array<string, string> $options
      */
-    private function find(array $options, string $switchedGroup, bool $hideCloseouts = false): string
+    private function find(array $options, string $switchedGroup, bool $hideCloseouts = false, bool $hierarchical = false): string
     {
         $decorator = new FindProductVariantRouteDecorator(
             $this->defaultRoute(),
-            Fixture::config(hideCloseouts: $hideCloseouts),
+            Fixture::config(hideCloseouts: $hideCloseouts, hierarchical: $hierarchical),
             $this->repository(),
             new ProductCloseoutFilterFactory(),
         );

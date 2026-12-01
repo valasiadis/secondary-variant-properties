@@ -38,6 +38,14 @@ class SecondaryGroupConfig
     }
 
     /**
+     * Whether the properties form a hierarchy: each one only depends on those displayed before it.
+     */
+    public function isHierarchical(?string $salesChannelId): bool
+    {
+        return (bool) $this->systemConfig->get(self::PREFIX . 'hierarchical', $salesChannelId);
+    }
+
+    /**
      * Whether secondary property groups are removed from the listing filter.
      */
     public function hideInListingFilter(?string $salesChannelId): bool

@@ -22,6 +22,15 @@
         </input-field>
 
         <input-field type="bool">
+            <name>hierarchical</name>
+            <label>Hierarchy: each property only depends on the properties displayed before it</label>
+            <label lang="de-DE">Hierarchie: Jede Eigenschaft hängt nur von den Eigenschaften ab, die vor ihr angezeigt werden</label>
+            <helpText>Greyed-out values cannot be clicked, and switching a value never changes the values before it. Only for products with a secondary property.</helpText>
+            <helpText lang="de-DE">Ausgegraute Werte sind nicht anklickbar, und ein Wechsel ändert nie die davor angezeigten Werte. Gilt nur für Produkte mit sekundärer Eigenschaft.</helpText>
+            <defaultValue>false</defaultValue>
+        </input-field>
+
+        <input-field type="bool">
             <name>hideInListingFilter</name>
             <label>Hide secondary properties in the product filter of listings and search results</label>
             <label lang="de-DE">Sekundäre Eigenschaften im Produktfilter von Listings und Suchergebnissen ausblenden</label>

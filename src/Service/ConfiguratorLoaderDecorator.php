@@ -18,12 +18,18 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
  *   currently selected primary values. Depending on the configuration, non-selectable
  *   secondary values are removed or greyed out. The selected value always stays visible.
  *
+ * In hierarchical mode a value only depends on the selected values of the properties before it
+ * (primary properties in display order, then secondary ones). Non-selectable values are marked
+ * as locked, so the storefront template can disable them.
+ *
  * ProductConfiguratorLoader is decorated (instead of the product detail route) because the
  * CMS buy box element calls it directly. ProductConfiguratorLoader has no abstract base class,
  * so this class extends it and only delegates; the parent constructor is intentionally not called.
  */
 class ConfiguratorLoaderDecorator extends ProductConfiguratorLoader
 {
+    public const LOCKED_EXTENSION = 'secondaryVariantPropertiesLocked';
+
     public function __construct(
         private readonly ProductConfiguratorLoader $decorated,
         private readonly SecondaryGroupConfig $config,
@@ -86,6 +92,8 @@ class ConfiguratorLoaderDecorator extends ProductConfiguratorLoader
     ): PropertyGroupCollection {
         $secondary = $this->config->getSecondaryGroupIds($context->getSalesChannelId());
         $hide = $this->config->hideUnavailable($context->getSalesChannelId());
+        $hierarchical = $this->config->isHierarchical($context->getSalesChannelId());
+        $higher = $hierarchical ? $this->higherGroups($groups, $secondary) : [];
 
         // available combinations as lists of option IDs
         $available = [];
@@ -116,7 +124,9 @@ class ConfiguratorLoaderDecorator extends ProductConfiguratorLoader
             $isSecondary = \in_array($group->getId(), $secondary, true);
 
             foreach ($options as $option) {
-                $required = $currentPrimary;
+                $required = $hierarchical
+                    ? array_intersect_key($current, $higher[$group->getId()])
+                    : $currentPrimary;
                 unset($required[$group->getId()]);
                 $required[] = $option->getId();
 
@@ -130,10 +140,37 @@ class ConfiguratorLoaderDecorator extends ProductConfiguratorLoader
                 }
 
                 $option->setCombinable($combinable);
+
+                // the selected value must stay enabled, otherwise the form would lose it
+                if ($hierarchical && !$combinable && !$isSelected) {
+                    $option->addArrayExtension(self::LOCKED_EXTENSION, []);
+                }
             }
         }
 
         return $groups;
+    }
+
+    /**
+     * Property groups above each group: primary groups in display order, then secondary groups.
+     *
+     * @param list<string> $secondary
+     *
+     * @return array<string, array<string, true>> group ID => IDs of the groups above as keys
+     */
+    private function higherGroups(PropertyGroupCollection $groups, array $secondary): array
+    {
+        $ids = array_values($groups->getIds());
+        $ordered = [...array_diff($ids, $secondary), ...array_intersect($ids, $secondary)];
+
+        $result = [];
+        $above = [];
+        foreach ($ordered as $id) {
+            $result[$id] = $above;
+            $above[$id] = true;
+        }
+
+        return $result;
     }
 
     /**

@@ -121,9 +121,9 @@ final class Fixture
     /**
      * @param list<string> $secondary
      */
-    public static function config(array $secondary = ['W'], bool $hide = true, bool $hideCloseouts = false, bool $excludeFromSearch = true, bool $hideInFilter = true): SecondaryGroupConfig
+    public static function config(array $secondary = ['W'], bool $hide = true, bool $hideCloseouts = false, bool $excludeFromSearch = true, bool $hideInFilter = true, bool $hierarchical = false): SecondaryGroupConfig
     {
-        return new class($secondary, $hide, $hideCloseouts, $excludeFromSearch, $hideInFilter) extends SecondaryGroupConfig {
+        return new class($secondary, $hide, $hideCloseouts, $excludeFromSearch, $hideInFilter, $hierarchical) extends SecondaryGroupConfig {
             /**
              * @param list<string> $secondary
              */
@@ -133,6 +133,7 @@ final class Fixture
                 private readonly bool $hideCloseouts,
                 private readonly bool $exclude,
                 private readonly bool $hideInFilter,
+                private readonly bool $hierarchical,
             ) {
             }
 
@@ -144,6 +145,11 @@ final class Fixture
             public function hideUnavailable(?string $salesChannelId): bool
             {
                 return $this->hide;
+            }
+
+            public function isHierarchical(?string $salesChannelId): bool
+            {
+                return $this->hierarchical;
             }
 
             public function hideInListingFilter(?string $salesChannelId): bool

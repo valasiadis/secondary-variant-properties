@@ -64,13 +64,49 @@ final class ConfiguratorLoaderDecoratorTest extends TestCase
         static::assertSame(['w1' => true, 'w2' => true], $this->state($groups, 'W'));
     }
 
+    public function testHierarchyTopLevelIgnoresLowerLevels(): void
+    {
+        $groups = $this->load(['s2', 'p1', 'w4'], hierarchical: true);
+
+        // s1 stays selectable, s2 has nothing available
+        static::assertSame(['s1' => true, 's2' => false], $this->state($groups, 'S'));
+        // below s2 everything is sold out, but the selected value is never locked
+        static::assertSame(['p1' => false, 'p2' => false], $this->state($groups, 'P'));
+        static::assertSame(['s2' => false, 'p1' => false, 'p2' => true], [
+            's2' => $this->locked($groups, 'S', 's2'),
+            'p1' => $this->locked($groups, 'P', 'p1'),
+            'p2' => $this->locked($groups, 'P', 'p2'),
+        ]);
+    }
+
+    public function testHierarchyTopLevelDoesNotDependOnLowerPrimary(): void
+    {
+        // only s2/p1 is available for s2: selecting p2 must not grey out s2
+        $combinations = new \Shopware\Core\Content\Product\SalesChannel\Detail\AvailableCombinationResult();
+        $combinations->addCombination(['s1', 'p2', 'w4'], true);
+        $combinations->addCombination(['s2', 'p1', 'w4'], true);
+        foreach ([true, false] as $hierarchical) {
+            $decorator = new ConfiguratorLoaderDecorator($this->inner(), Fixture::config(hierarchical: $hierarchical), Fixture::combinationLoader());
+            $groups = $decorator->loadFromCombinations(Fixture::product('x', ['s1', 'p2', 'w4']), $combinations, Fixture::context());
+
+            static::assertSame(['s1' => true, 's2' => $hierarchical], $this->state($groups, 'S'));
+            static::assertSame(['p1' => false, 'p2' => true], $this->state($groups, 'P'));
+            static::assertSame($hierarchical, $this->locked($groups, 'P', 'p1'));
+        }
+    }
+
+    private function locked(PropertyGroupCollection $groups, string $groupId, string $optionId): bool
+    {
+        return $groups->get($groupId)?->getOptions()?->get($optionId)?->hasExtension(ConfiguratorLoaderDecorator::LOCKED_EXTENSION) ?? false;
+    }
+
     /**
      * @param list<string> $current
      * @param list<string> $secondary
      */
-    private function load(array $current, bool $hide = true, array $secondary = ['W']): PropertyGroupCollection
+    private function load(array $current, bool $hide = true, array $secondary = ['W'], bool $hierarchical = false): PropertyGroupCollection
     {
-        $decorator = new ConfiguratorLoaderDecorator($this->inner(), Fixture::config($secondary, $hide), Fixture::combinationLoader());
+        $decorator = new ConfiguratorLoaderDecorator($this->inner(), Fixture::config($secondary, $hide, hierarchical: $hierarchical), Fixture::combinationLoader());
 
         return $decorator->load(Fixture::product('current', $current), Fixture::context());
     }

@@ -1,0 +1,9 @@
+{% sw_extends '@Storefront/storefront/component/buy-widget/configurator.html.twig' %}
+
+{% block buy_widget_configurator_option_radio %}
+    {% if option.hasExtension('secondaryVariantPropertiesLocked') %}
+        {{ parent()|replace({'<input type="radio"': '<input type="radio" disabled="disabled"'})|raw }}
+    {% else %}
+        {{ parent() }}
+    {% endif %}
+{% endblock %}

@@ -1,0 +1,9 @@
+{% sw_extends '@Storefront/storefront/component/buy-widget/configurator/select.html.twig' %}
+
+{% block buy_widget_configurator_select_option %}
+    {% if option.hasExtension('secondaryVariantPropertiesLocked') %}
+        {{ parent()|replace({'<option value=': '<option disabled="disabled" value='})|raw }}
+    {% else %}
+        {{ parent() }}
+    {% endif %}
+{% endblock %}

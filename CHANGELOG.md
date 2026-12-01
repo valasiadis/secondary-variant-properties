@@ -1,3 +1,6 @@
+# 1.1.0
+- New option "Hierarchy" (off by default): each property only depends on the properties displayed before it. Greyed-out values cannot be clicked, and switching a value never changes the values before it
+
 # 1.0.2
 - Square plugin icon without own rounded corners, so it fits the frame of the administration
 

@@ -1,3 +1,6 @@
+# 1.1.0
+- Neue Option „Hierarchie“ (standardmäßig aus): Jede Eigenschaft hängt nur von den davor angezeigten ab. Ausgegraute Werte sind nicht anklickbar, und ein Wechsel ändert nie die davor angezeigten Werte
+
 # 1.0.2
 - Quadratisches Plugin-Icon ohne eigene Rundung, damit es in den Rahmen der Administration passt
 

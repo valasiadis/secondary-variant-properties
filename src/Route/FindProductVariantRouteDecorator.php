@@ -23,6 +23,9 @@ use Symfony\Component\HttpFoundation\Request;
  * secondary value, all primary values are kept and the first available secondary value
  * (in sort order) is selected. Shopware's default would instead drop properties from the
  * top, which can silently change another primary value.
+ *
+ * In hierarchical mode, switching a value never changes the values above it. The values below
+ * are kept as far as possible.
  */
 class FindProductVariantRouteDecorator extends AbstractFindProductVariantRoute
 {
@@ -57,6 +60,13 @@ class FindProductVariantRouteDecorator extends AbstractFindProductVariantRoute
             }
         }
 
+        if ($this->config->isHierarchical($context->getSalesChannelId())) {
+            /** @var array<string, string> $options */
+            $variant = $this->findInHierarchy($productId, $context, $options, $secondary, $switchedGroup);
+
+            return $variant === null ? $this->decorated->load($productId, $request, $context) : $this->found($variant);
+        }
+
         // 1. exact variant, if available
         $exact = $this->search($productId, $context, array_values($options));
         foreach ($exact as $variant) {
@@ -84,6 +94,59 @@ class FindProductVariantRouteDecorator extends AbstractFindProductVariantRoute
         usort($candidates, fn (SalesChannelProductEntity $a, SalesChannelProductEntity $b): int => $this->sortKey($a, $secondary) <=> $this->sortKey($b, $secondary));
 
         return $this->found($candidates[0]);
+    }
+
+    /**
+     * The storefront sends the options in display order, with select fields after the others.
+     *
+     * @param array<string, string> $options
+     * @param list<string> $secondary
+     */
+    private function findInHierarchy(
+        string $parentId,
+        SalesChannelContext $context,
+        array $options,
+        array $secondary,
+        mixed $switchedGroup,
+    ): ?SalesChannelProductEntity {
+        $isSecondary = array_flip($secondary);
+        $ordered = [...array_diff_key($options, $isSecondary), ...array_intersect_key($options, $isSecondary)];
+        $position = array_search($switchedGroup, array_keys($ordered), true);
+        $depth = $position === false ? \count($ordered) : $position + 1;
+
+        // keep the switched value and everything above it; if that does not exist, go up level by level
+        for (; $depth > 0; --$depth) {
+            $candidates = $this->search($parentId, $context, array_values(\array_slice($ordered, 0, $depth)));
+            if ($candidates === []) {
+                continue;
+            }
+
+            $lower = \array_slice($ordered, $depth);
+            usort($candidates, fn (SalesChannelProductEntity $a, SalesChannelProductEntity $b): int => $this->hierarchyKey($a, $lower) <=> $this->hierarchyKey($b, $lower));
+
+            return $candidates[0];
+        }
+
+        return null;
+    }
+
+    /**
+     * Available variants first, then level by level: the previous value, otherwise sort order.
+     *
+     * @param array<string, string> $lower
+     *
+     * @return list<int|string>
+     */
+    private function hierarchyKey(SalesChannelProductEntity $variant, array $lower): array
+    {
+        $key = [$variant->getAvailable() ? 0 : 1];
+
+        foreach ($lower as $groupId => $previous) {
+            $key[] = \in_array($previous, $variant->getOptionIds() ?? [], true) ? 0 : 1;
+            array_push($key, ...\array_slice($this->sortKey($variant, [$groupId]), 1));
+        }
+
+        return $key;
     }
 
     /**
