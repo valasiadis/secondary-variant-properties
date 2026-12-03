@@ -15,7 +15,7 @@ use Valasiadis\SecondaryVariantProperties\Subscriber\ListingFilterSubscriber;
 
 final class ListingFilterSubscriberTest extends TestCase
 {
-    public function testSecondaryGroupsAreRemovedFromTheFilter(): void
+    public function testExcludedGroupsAreRemovedFromTheFilter(): void
     {
         static::assertSame(['S', 'P'], $this->filterGroups(hide: true));
     }
@@ -42,7 +42,7 @@ final class ListingFilterSubscriberTest extends TestCase
         );
 
         (new ListingFilterSubscriber(Fixture::config(hideInFilter: $hide)))
-            ->removeSecondaryGroups(new ProductListingResultEvent(new Request(), $result, $context));
+            ->removeExcludedGroups(new ProductListingResultEvent(new Request(), $result, $context));
 
         $properties = $result->getAggregations()->get('properties');
         static::assertInstanceOf(EntityResult::class, $properties);

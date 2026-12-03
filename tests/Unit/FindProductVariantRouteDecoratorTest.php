@@ -4,6 +4,9 @@ namespace Valasiadis\SecondaryVariantProperties\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductCollection;
+use Shopware\Core\Content\Product\SalesChannel\Detail\ProductConfiguratorLoader;
+use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
+use Shopware\Core\Content\Property\PropertyGroupCollection;
 use Shopware\Core\Content\Product\SalesChannel\FindVariant\AbstractFindProductVariantRoute;
 use Shopware\Core\Content\Product\SalesChannel\ProductCloseoutFilter;
 use Shopware\Core\Content\Product\SalesChannel\ProductCloseoutFilterFactory;
@@ -19,72 +22,68 @@ use Valasiadis\SecondaryVariantProperties\Route\FindProductVariantRouteDecorator
 
 final class FindProductVariantRouteDecoratorTest extends TestCase
 {
-    public function testSwitchingPrimaryKeepsPrimariesAndPicksFirstAvailableSecondary(): void
+    public function testKeepsLevelsAboveAndChoosesFirstAvailableValueBelow(): void
     {
         // p2 has no variant with w1; v3 (w3) is sold out, so v4 (w4) is expected
         static::assertSame('v4', $this->find(['S' => 's1', 'P' => 'p2', 'W' => 'w1'], 'P'));
+        // s1/p1/w4 does not exist: p1 is kept, w1 is the first value
+        static::assertSame('v1', $this->find(['S' => 's1', 'P' => 'p1', 'W' => 'w4'], 'S'));
     }
 
-    public function testExactAvailableVariantIsUsed(): void
+    public function testExactVariantIsUsed(): void
     {
         static::assertSame('v2', $this->find(['S' => 's1', 'P' => 'p1', 'W' => 'w2'], 'W'));
+        static::assertSame('v2', $this->find(['S' => 's1', 'P' => 'p1', 'W' => 'w2'], 'S'));
     }
 
-    public function testSoldOutVariantIsUsedIfNothingElseMatchesThePrimaries(): void
+    public function testNeverChangesALevelAbove(): void
     {
-        static::assertSame('v5', $this->find(['S' => 's2', 'P' => 'p1', 'W' => 'w1'], 'S'));
+        // s2/p2 does not exist: stay on s2
+        static::assertSame('v5', $this->find(['S' => 's2', 'P' => 'p2', 'W' => 'w4'], 'P'));
+    }
+
+    public function testSwitchingTheTopLevelAdjustsTheLevelsBelow(): void
+    {
+        static::assertSame('v5', $this->find(['S' => 's2', 'P' => 'p2', 'W' => 'w3'], 'S'));
+    }
+
+    public function testOrderOfTheRequestIsIgnored(): void
+    {
+        static::assertSame('v4', $this->find(['W' => 'w1', 'P' => 'p2', 'S' => 's1'], 'P'));
     }
 
     public function testHiddenSoldOutCloseoutIsNeverPicked(): void
     {
-        // v5 is sold out; with hidden closeouts it must not be returned
         static::assertSame('DEFAULT', $this->find(['S' => 's2', 'P' => 'p1', 'W' => 'w1'], 'S', hideCloseouts: true));
     }
 
-    public function testNonExistingPrimaryCombinationFallsBackToDefault(): void
+    public function testDefaultOutsideTheHierarchy(): void
     {
-        static::assertSame('DEFAULT', $this->find(['S' => 's2', 'P' => 'p2', 'W' => 'w3'], 'S'));
-    }
-
-    public function testProductWithoutSecondaryGroupUsesDefault(): void
-    {
-        static::assertSame('DEFAULT', $this->find(['S' => 's1', 'P' => 'p1'], 'P'));
-    }
-
-    public function testHierarchyKeepsHigherLevelsAndChoosesAvailableLowerValues(): void
-    {
-        static::assertSame('v4', $this->find(['S' => 's1', 'P' => 'p2', 'W' => 'w1'], 'P', hierarchical: true));
-        static::assertSame('v2', $this->find(['S' => 's1', 'P' => 'p1', 'W' => 'w2'], 'S', hierarchical: true));
-        // s1/p1/w4 does not exist: p1 is kept, w1 is the first value
-        static::assertSame('v1', $this->find(['S' => 's1', 'P' => 'p1', 'W' => 'w4'], 'S', hierarchical: true));
-    }
-
-    public function testHierarchyNeverChangesHigherLevel(): void
-    {
-        // s2/p2 does not exist: stay on s2 instead of changing the straightness
-        static::assertSame('v5', $this->find(['S' => 's2', 'P' => 'p2', 'W' => 'w4'], 'P', hierarchical: true));
-    }
-
-    public function testHierarchySwitchingTopLevelAdjustsLowerPrimary(): void
-    {
-        static::assertSame('v5', $this->find(['S' => 's2', 'P' => 'p2', 'W' => 'w3'], 'S', hierarchical: true));
-    }
-
-    public function testHierarchyIgnoresOrderOfSecondaryInRequest(): void
-    {
-        static::assertSame('v4', $this->find(['W' => 'w1', 'S' => 's1', 'P' => 'p2'], 'P', hierarchical: true));
+        static::assertSame('DEFAULT', $this->find(['S' => 's1'], 'S'));
+        static::assertSame('DEFAULT', $this->find(['S' => 's1', 'P' => 'p1', 'C' => 'c1'], 'C'));
     }
 
     /**
      * @param array<string, string> $options
      */
-    private function find(array $options, string $switchedGroup, bool $hideCloseouts = false, bool $hierarchical = false): string
+    private function find(array $options, string $switchedGroup, bool $hideCloseouts = false): string
     {
+        $loader = new class extends ProductConfiguratorLoader {
+            public function __construct()
+            {
+            }
+
+            public function load(SalesChannelProductEntity $product, SalesChannelContext $context): PropertyGroupCollection
+            {
+                return Fixture::groups();
+            }
+        };
         $decorator = new FindProductVariantRouteDecorator(
             $this->defaultRoute(),
-            Fixture::config(hideCloseouts: $hideCloseouts, hierarchical: $hierarchical),
+            Fixture::config(hideCloseouts: $hideCloseouts),
             $this->repository(),
             new ProductCloseoutFilterFactory(),
+            $loader,
         );
         $request = new Request(['options' => $options, 'switchedGroup' => $switchedGroup]);
 

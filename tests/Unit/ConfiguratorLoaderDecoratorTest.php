@@ -3,6 +3,7 @@
 namespace Valasiadis\SecondaryVariantProperties\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Product\SalesChannel\Detail\AvailableCombinationResult;
 use Shopware\Core\Content\Product\SalesChannel\Detail\ProductConfiguratorLoader;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Content\Property\PropertyGroupCollection;
@@ -11,119 +12,112 @@ use Valasiadis\SecondaryVariantProperties\Service\ConfiguratorLoaderDecorator;
 
 final class ConfiguratorLoaderDecoratorTest extends TestCase
 {
-    public function testPrimaryValuesIgnoreSecondarySelection(): void
+    public function testEachLevelOnlyDependsOnTheLevelsAbove(): void
     {
         $groups = $this->load(['s1', 'p1', 'w1']);
 
-        // p2 has no variant with w1, but must not be greyed out
+        static::assertSame(['s1' => true], $this->state($groups, 'S')); // s2 is sold out
         static::assertSame(['p1' => true, 'p2' => true], $this->state($groups, 'P'));
-        // s2 only exists sold out
-        static::assertSame(['s1' => true, 's2' => false], $this->state($groups, 'S'));
-    }
-
-    public function testSecondaryValuesAreFilteredByPrimarySelection(): void
-    {
-        $groups = $this->load(['s1', 'p1', 'w1']);
-
         static::assertSame(['w1' => true, 'w2' => true], $this->state($groups, 'W'));
     }
 
-    public function testSecondaryValuesAreGreyedOutWhenHidingIsDisabled(): void
+    public function testTopLevelIgnoresLowerSelectionAndLowerLevelIsHidden(): void
     {
-        $groups = $this->load(['s1', 'p1', 'w1'], hide: false);
+        $groups = $this->load(['s1', 'p2', 'w4'], [[['s1', 'p2', 'w4'], true], [['s2', 'p1', 'w4'], true]]);
 
-        static::assertSame(['w1' => true, 'w2' => true, 'w3' => false, 'w4' => false], $this->state($groups, 'W'));
+        static::assertSame(['s1' => true, 's2' => true], $this->state($groups, 'S'));
+        static::assertSame(['p2' => true], $this->state($groups, 'P'));
     }
 
-    public function testSelectedSoldOutSecondaryValueStaysVisible(): void
+    public function testSelectedSoldOutValuesStayVisible(): void
     {
-        $groups = $this->load(['s1', 'p2', 'w3']);
+        static::assertSame(['w3' => false, 'w4' => true], $this->state($this->load(['s1', 'p2', 'w3']), 'W'));
 
-        static::assertSame(['w3' => false, 'w4' => true], $this->state($groups, 'W'));
+        $groups = $this->load(['s2', 'p1', 'w4']);
+        static::assertSame(['s1' => true, 's2' => false], $this->state($groups, 'S'));
+        static::assertSame(['p1' => false], $this->state($groups, 'P'));
+        static::assertSame(['w4' => false], $this->state($groups, 'W'));
     }
 
-    public function testProductWithoutSecondaryGroupIsUntouched(): void
+    public function testCompletelySoldOutProductShowsExistingVariants(): void
     {
-        $groups = $this->load(['s1', 'p1', 'w1'], secondary: ['OTHER']);
+        $groups = $this->load(['s1', 'p1', 'w1'], [[['s1', 'p1', 'w1'], false], [['s1', 'p2', 'w2'], false], [['s2', 'p1', 'w3'], false]]);
+
+        static::assertSame(['s1' => false, 's2' => false], $this->state($groups, 'S'));
+        static::assertSame(['p1' => false, 'p2' => false], $this->state($groups, 'P'));
+        static::assertSame(['w1' => false], $this->state($groups, 'W'));
+    }
+
+    public function testFourLevels(): void
+    {
+        $groups = $this->load(['s1', 'p1', 'w1', 'x1'], [
+            [['s1', 'p1', 'w1', 'x1'], true],
+            [['s1', 'p1', 'w2', 'x2'], true],
+            [['s1', 'p2', 'w3', 'x2'], true],
+        ], ['S', 'P', 'W', 'X']);
+
+        static::assertSame(['p1' => true, 'p2' => true], $this->state($groups, 'P'));
+        static::assertSame(['w1' => true, 'w2' => true], $this->state($groups, 'W'));
+        static::assertSame(['x1' => true], $this->state($groups, 'X'));
+    }
+
+    public function testProductWithLessThanTwoLevelsIsUntouched(): void
+    {
+        $groups = $this->load(['s1', 'p1', 'w1'], hierarchy: ['W', 'OTHER']);
 
         static::assertSame(['w1' => true, 'w2' => true, 'w3' => true, 'w4' => true], $this->state($groups, 'W'));
     }
 
-    public function testLoadFromCombinationsIsAdjustedToo(): void
+    public function testPropertyOutsideTheHierarchyIsUntouched(): void
     {
-        $inner = $this->inner();
-        $decorator = new ConfiguratorLoaderDecorator($inner, Fixture::config(), Fixture::combinationLoader());
+        $groups = $this->load(['s1', 'p1', 'w1'], hierarchy: ['S', 'P']);
 
-        $groups = $decorator->loadFromCombinations(
-            Fixture::product('current', ['s1', 'p1', 'w1']),
-            Fixture::combinations(),
-            Fixture::context()
-        );
+        static::assertSame(['w1' => true, 'w2' => true, 'w3' => true, 'w4' => true], $this->state($groups, 'W'));
+    }
 
-        static::assertSame(['p1' => true, 'p2' => true], $this->state($groups, 'P'));
+    public function testLoadUsesTheCombinationLoader(): void
+    {
+        $decorator = new ConfiguratorLoaderDecorator($this->inner(['S', 'P', 'W']), Fixture::config(), Fixture::combinationLoader());
+        $groups = $decorator->load(Fixture::product('current', ['s1', 'p1', 'w1']), Fixture::context());
+
         static::assertSame(['w1' => true, 'w2' => true], $this->state($groups, 'W'));
-    }
-
-    public function testHierarchyTopLevelIgnoresLowerLevels(): void
-    {
-        $groups = $this->load(['s2', 'p1', 'w4'], hierarchical: true);
-
-        // s1 stays selectable, s2 has nothing available
-        static::assertSame(['s1' => true, 's2' => false], $this->state($groups, 'S'));
-        // below s2 everything is sold out, but the selected value is never locked
-        static::assertSame(['p1' => false, 'p2' => false], $this->state($groups, 'P'));
-        static::assertSame(['s2' => false, 'p1' => false, 'p2' => true], [
-            's2' => $this->locked($groups, 'S', 's2'),
-            'p1' => $this->locked($groups, 'P', 'p1'),
-            'p2' => $this->locked($groups, 'P', 'p2'),
-        ]);
-    }
-
-    public function testHierarchyTopLevelDoesNotDependOnLowerPrimary(): void
-    {
-        // only s2/p1 is available for s2: selecting p2 must not grey out s2
-        $combinations = new \Shopware\Core\Content\Product\SalesChannel\Detail\AvailableCombinationResult();
-        $combinations->addCombination(['s1', 'p2', 'w4'], true);
-        $combinations->addCombination(['s2', 'p1', 'w4'], true);
-        foreach ([true, false] as $hierarchical) {
-            $decorator = new ConfiguratorLoaderDecorator($this->inner(), Fixture::config(hierarchical: $hierarchical), Fixture::combinationLoader());
-            $groups = $decorator->loadFromCombinations(Fixture::product('x', ['s1', 'p2', 'w4']), $combinations, Fixture::context());
-
-            static::assertSame(['s1' => true, 's2' => $hierarchical], $this->state($groups, 'S'));
-            static::assertSame(['p1' => false, 'p2' => true], $this->state($groups, 'P'));
-            static::assertSame($hierarchical, $this->locked($groups, 'P', 'p1'));
-        }
-    }
-
-    private function locked(PropertyGroupCollection $groups, string $groupId, string $optionId): bool
-    {
-        return $groups->get($groupId)?->getOptions()?->get($optionId)?->hasExtension(ConfiguratorLoaderDecorator::LOCKED_EXTENSION) ?? false;
     }
 
     /**
      * @param list<string> $current
-     * @param list<string> $secondary
+     * @param list<array{list<string>, bool}>|null $variants
+     * @param list<string> $hierarchy
      */
-    private function load(array $current, bool $hide = true, array $secondary = ['W'], bool $hierarchical = false): PropertyGroupCollection
+    private function load(array $current, ?array $variants = null, array $hierarchy = ['S', 'P', 'W']): PropertyGroupCollection
     {
-        $decorator = new ConfiguratorLoaderDecorator($this->inner(), Fixture::config($secondary, $hide, hierarchical: $hierarchical), Fixture::combinationLoader());
+        $combinations = new AvailableCombinationResult();
+        foreach ($variants ?? Fixture::VARIANTS as [$optionIds, $available]) {
+            $combinations->addCombination($optionIds, $available);
+        }
+        $groupIds = \in_array('X', $hierarchy, true) ? ['S', 'P', 'W', 'X'] : ['S', 'P', 'W'];
+        $decorator = new ConfiguratorLoaderDecorator($this->inner($groupIds), Fixture::config($hierarchy), Fixture::combinationLoader());
 
-        return $decorator->load(Fixture::product('current', $current), Fixture::context());
+        return $decorator->loadFromCombinations(Fixture::product('current', $current), $combinations, Fixture::context());
     }
 
     /**
      * Inner loader returning all options as combinable, like an unfiltered core result.
+     *
+     * @param list<string> $groupIds
      */
-    private function inner(): ProductConfiguratorLoader
+    private function inner(array $groupIds): ProductConfiguratorLoader
     {
-        return new class extends ProductConfiguratorLoader {
-            public function __construct()
+        return new class($groupIds) extends ProductConfiguratorLoader {
+            /**
+             * @param list<string> $groupIds
+             */
+            public function __construct(private readonly array $groupIds)
             {
             }
 
             public function load(SalesChannelProductEntity $product, SalesChannelContext $context): PropertyGroupCollection
             {
-                $groups = Fixture::groups();
+                $groups = Fixture::groups($this->groupIds);
                 foreach ($groups as $group) {
                     foreach ($group->getOptions() ?? [] as $option) {
                         $option->setCombinable(true);

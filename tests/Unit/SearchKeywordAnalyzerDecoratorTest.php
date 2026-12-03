@@ -13,7 +13,7 @@ use Valasiadis\SecondaryVariantProperties\Service\SecondaryGroupConfig;
 
 final class SearchKeywordAnalyzerDecoratorTest extends TestCase
 {
-    public function testSecondaryValuesAreNotIndexed(): void
+    public function testExcludedValuesAreNotIndexed(): void
     {
         static::assertSame(['s1', 'p1', 'w1'], $this->keywords(Fixture::config(excludeFromSearch: false)));
         static::assertSame(['s1', 'p1'], $this->keywords(Fixture::config()));

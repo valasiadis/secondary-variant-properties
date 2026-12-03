@@ -1,8 +1,8 @@
 {
     "name": "valasiadis/secondary-variant-properties",
-    "description": "Shopware 6 plugin: secondary variant properties depend on the other properties but never grey out their values.",
+    "description": "Shopware 6 plugin: variant properties as a hierarchy. Each level only offers values that are available for the selection above.",
     "type": "shopware-platform-plugin",
-    "version": "1.1.0",
+    "version": "1.3.0",
     "license": "MIT",
     "keywords": ["shopware", "shopware-plugin", "variants", "configurator", "product-variants"],
     "authors": [
@@ -32,12 +32,12 @@
     "extra": {
         "shopware-plugin-class": "Valasiadis\\SecondaryVariantProperties\\SecondaryVariantProperties",
         "label": {
-            "de-DE": "Sekundäre Varianteneigenschaften",
-            "en-GB": "Secondary variant properties"
+            "de-DE": "Variantenhierarchie",
+            "en-GB": "Variant hierarchy"
         },
         "description": {
-            "de-DE": "Sekundäre Eigenschaften (z. B. eine Gewichtsklasse) hängen von den übrigen Eigenschaften ab, sorgen aber nie dafür, dass deren Werte ausgegraut werden. Beim Wechsel wird automatisch der erste lieferbare sekundäre Wert gewählt.",
-            "en-GB": "Secondary properties (e.g. a weight class) depend on the other properties but never grey out their values. When switching, the first available secondary value is selected automatically."
+            "de-DE": "Varianteneigenschaften als Hierarchie: Jede Ebene zeigt nur Werte, die zur Auswahl darüber lieferbar sind. Ein Wechsel ändert nie die Ebenen darüber.",
+            "en-GB": "Variant properties as a hierarchy: each level only offers values that are available for the selection above. Switching a value never changes the levels above."
         }
     },
     "scripts": {

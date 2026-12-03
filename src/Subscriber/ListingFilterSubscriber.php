@@ -9,7 +9,7 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Valasiadis\SecondaryVariantProperties\Service\SecondaryGroupConfig;
 
 /**
- * Removes secondary property groups from the property filter of category listings and
+ * Removes excluded property groups from the property filter of category listings and
  * search results. The core builds the filter before these events, so only the displayed
  * groups are removed; filtering itself is unchanged.
  */
@@ -22,12 +22,12 @@ class ListingFilterSubscriber implements EventSubscriberInterface
     public static function getSubscribedEvents(): array
     {
         return [
-            ProductListingResultEvent::class => 'removeSecondaryGroups',
-            ProductEvents::PRODUCT_SEARCH_RESULT => 'removeSecondaryGroups',
+            ProductListingResultEvent::class => 'removeExcludedGroups',
+            ProductEvents::PRODUCT_SEARCH_RESULT => 'removeExcludedGroups',
         ];
     }
 
-    public function removeSecondaryGroups(ProductListingResultEvent $event): void
+    public function removeExcludedGroups(ProductListingResultEvent $event): void
     {
         $salesChannelId = $event->getSalesChannelContext()->getSalesChannelId();
         if (!$this->config->hideInListingFilter($salesChannelId)) {
@@ -40,7 +40,7 @@ class ListingFilterSubscriber implements EventSubscriberInterface
         }
 
         $groups = $properties->getEntities();
-        foreach ($this->config->getSecondaryGroupIds($salesChannelId) as $groupId) {
+        foreach ($this->config->getExcludedGroupIds($salesChannelId) as $groupId) {
             $groups->remove($groupId);
         }
     }

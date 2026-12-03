@@ -1,25 +1,20 @@
-# Secondary Variant Properties for Shopware 6
+# Variant Hierarchy for Shopware 6
 
 Shopware greys out a variant value if no variant exists with this value **and all other currently
-selected values**. For products where one property only refines the others, this is confusing.
+selected values**. Clicking a greyed-out value can silently change another property.
 
-Example: arrow shafts sold by straightness, spine and a measured weight class. A customer has
-selected `.001 / spine 500 / 5.40 GPI`. Shopware greys out spine 800, because there is no
-`.001 / 800 / 5.40 GPI` variant, although `.001 / 800` exists in several weight classes.
+This plugin turns variant properties into a **hierarchy** with any number of levels, in the order
+they are displayed, e.g. straightness > spine > weight class:
 
-This plugin lets you mark properties as **secondary**:
+- Each level only offers values with an *available* variant for the selection **above**. Levels
+  below are ignored. Other values are hidden; the selected value always stays visible.
+- **Switching a value** never changes the levels above. Below, the previous values are kept as far
+  as possible, otherwise the first available value is selected.
+- If a product is completely sold out, the values of all existing variants stay visible.
+- **Search and filter:** chosen properties can be left out of the product search and the filter.
 
-- **Primary properties** (e.g. straightness, spine) are only greyed out if no *available* variant
-  exists with the other selected primary values. Secondary properties are ignored for this.
-- **Secondary properties** (e.g. weight class) only offer values that are available for the
-  current primary selection. Non-matching values are hidden (default) or greyed out.
-- **Switching a primary value** keeps all other primary values and selects the first available
-  secondary value. Shopware's default lookup drops properties from the top instead, which can
-  silently change another primary value, and it ignores stock.
-- **Search and filter:** secondary values are left out of the product search and secondary
-  properties are not offered in the product filter of listings (both configurable).
-
-Products without a secondary property are not affected.
+Products with fewer than two properties of the hierarchy are not affected.
+The technical name is still `SecondaryVariantProperties`, so existing installations can be updated.
 
 ## Requirements
 
@@ -44,15 +39,14 @@ bin/console cache:clear
 
 ## Configuration
 
-**Extensions → My extensions → Secondary variant properties → Configure** (per sales channel):
+**Extensions → My extensions → Variant hierarchy → Configure** (per sales channel):
 
 | Setting | Description |
 |---|---|
-| Secondary properties | Property groups that are secondary. All other properties are primary. |
-| Hide secondary values … | On: non-matching or sold-out secondary values are removed. Off: they are greyed out. |
-| Hierarchy … | Off (default). On: each property only depends on the properties displayed before it (primary properties first, then secondary ones), e.g. straightness > spine > weight class. Greyed-out values cannot be clicked, and switching a value never changes the values before it. |
-| Hide secondary properties in the product filter … | On (default): secondary properties are not shown in the product filter of category listings and search results. |
-| Exclude secondary values from the product search | On (default): searching for a secondary value does not find the product. Only the "All sales channels" value is used, because the search index is shared. |
+| Properties of the hierarchy | The levels. Their order is the order on the product page. |
+| Excluded properties | Properties left out of filter and search, independent of the hierarchy. |
+| Hide these properties in the product filter … | On (default): not shown in the filter of category listings and search results. |
+| Exclude values … from the product search | On (default): searching for such a value does not find the product. Only the "All sales channels" value is used, because the search index is shared. |
 
 Clear the cache after changing the configuration. After changing the search setting, rebuild the
 search index (**Settings → Search → Rebuild search index**, or `bin/console dal:refresh:index`).
@@ -66,9 +60,9 @@ The search setting only matters if your search configuration indexes property or
   `loadFromCombinations()` is decorated as well.
 - `FindProductVariantRoute` is decorated to choose the variant when a value is switched. Like the
   core lookup, it respects "Hide products after clearance" (sold-out closeout variants are never picked).
-- `ProductSearchKeywordAnalyzer` is decorated to leave secondary values out of the search keywords.
-- A subscriber removes secondary groups from the property filter of listings and search results.
-- No data is written; the plugin only changes how variants are offered.
+- `ProductSearchKeywordAnalyzer` is decorated to leave excluded values out of the search keywords.
+- A subscriber removes excluded groups from the property filter of listings and search results.
+- No product data is written; the plugin only changes how variants are offered.
 
 ## Development
 

@@ -1,3 +1,8 @@
+# 1.3.0
+- Statt sekundärer Eigenschaften gibt es eine Hierarchie mit beliebig vielen Ebenen, in Anzeigereihenfolge
+- Auf jeder Ebene werden Werte ausgeblendet, zu denen es mit der Auswahl darüber keine lieferbare Variante gibt
+- Achtung: Nach dem Update die „Eigenschaften der Hierarchie“ auswählen. Die bisherigen sekundären Eigenschaften bleiben von Filter und Suche ausgeschlossen; die Einstellungen zum Ausblenden und zur Hierarchie entfallen
+
 # 1.1.0
 - Neue Option „Hierarchie“ (standardmäßig aus): Jede Eigenschaft hängt nur von den davor angezeigten ab. Ausgegraute Werte sind nicht anklickbar, und ein Wechsel ändert nie die davor angezeigten Werte
 

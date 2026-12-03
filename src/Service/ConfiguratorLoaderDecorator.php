@@ -10,17 +10,12 @@ use Shopware\Core\Content\Property\PropertyGroupCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 
 /**
- * Recalculates which variant values are selectable.
+ * Hides variant values that do not fit the selected values of the levels above.
  *
- * - A primary value is selectable if an available variant exists with this value and the
- *   currently selected values of the other primary properties. Secondary values are ignored.
- * - A secondary value is selectable if an available variant exists with this value and all
- *   currently selected primary values. Depending on the configuration, non-selectable
- *   secondary values are removed or greyed out. The selected value always stays visible.
- *
- * In hierarchical mode a value only depends on the selected values of the properties before it
- * (primary properties in display order, then secondary ones). Non-selectable values are marked
- * as locked, so the storefront template can disable them.
+ * The configured property groups form a hierarchy in display order, with any number of levels.
+ * A value is offered if an available variant exists with this value and the selected values of
+ * all levels above; the levels below are ignored. The selected value always stays visible.
+ * If the product has no available variant at all, the values of existing variants are offered.
  *
  * ProductConfiguratorLoader is decorated (instead of the product detail route) because the
  * CMS buy box element calls it directly. ProductConfiguratorLoader has no abstract base class,
@@ -28,8 +23,6 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
  */
 class ConfiguratorLoaderDecorator extends ProductConfiguratorLoader
 {
-    public const LOCKED_EXTENSION = 'secondaryVariantPropertiesLocked';
-
     public function __construct(
         private readonly ProductConfiguratorLoader $decorated,
         private readonly SecondaryGroupConfig $config,
@@ -79,9 +72,8 @@ class ConfiguratorLoaderDecorator extends ProductConfiguratorLoader
             return false;
         }
 
-        $secondary = $this->config->getSecondaryGroupIds($context->getSalesChannelId());
-
-        return array_intersect($secondary, $groups->getIds()) !== [];
+        // a hierarchy needs at least two levels
+        return \count($this->levels($groups, $context)) > 1;
     }
 
     private function adjust(
@@ -90,15 +82,12 @@ class ConfiguratorLoaderDecorator extends ProductConfiguratorLoader
         AvailableCombinationResult $combinations,
         SalesChannelContext $context,
     ): PropertyGroupCollection {
-        $secondary = $this->config->getSecondaryGroupIds($context->getSalesChannelId());
-        $hide = $this->config->hideUnavailable($context->getSalesChannelId());
-        $hierarchical = $this->config->isHierarchical($context->getSalesChannelId());
-        $higher = $hierarchical ? $this->higherGroups($groups, $secondary) : [];
-
         // available combinations as lists of option IDs
+        $all = [];
         $available = [];
         foreach ($combinations->getCombinations() as $optionIds) {
             $optionIds = array_values($optionIds);
+            $all[] = $optionIds;
             if ($combinations->isAvailable($optionIds)) {
                 $available[] = $optionIds;
             }
@@ -114,37 +103,30 @@ class ConfiguratorLoaderDecorator extends ProductConfiguratorLoader
                 }
             }
         }
-        $currentPrimary = array_diff_key($current, array_flip($secondary));
+        $offered = $available === [] ? $all : $available;
+        $above = [];
 
-        foreach ($groups as $group) {
-            $options = $group->getOptions();
+        foreach ($this->levels($groups, $context) as $groupId) {
+            $selected = $current[$groupId] ?? null;
+            $options = $groups->get($groupId)?->getOptions();
             if ($options === null) {
                 continue;
             }
-            $isSecondary = \in_array($group->getId(), $secondary, true);
 
             foreach ($options as $option) {
-                $required = $hierarchical
-                    ? array_intersect_key($current, $higher[$group->getId()])
-                    : $currentPrimary;
-                unset($required[$group->getId()]);
-                $required[] = $option->getId();
+                $required = [...$above, $option->getId()];
 
-                $combinable = $this->existsAvailable($available, $required);
-                $isSelected = ($current[$group->getId()] ?? null) === $option->getId();
-
-                if ($isSecondary && $hide && !$combinable && !$isSelected) {
+                if ($option->getId() !== $selected && !$this->exists($offered, $required)) {
                     $options->remove($option->getId());
 
                     continue;
                 }
 
-                $option->setCombinable($combinable);
+                $option->setCombinable($this->exists($available, $required));
+            }
 
-                // the selected value must stay enabled, otherwise the form would lose it
-                if ($hierarchical && !$combinable && !$isSelected) {
-                    $option->addArrayExtension(self::LOCKED_EXTENSION, []);
-                }
+            if ($selected !== null) {
+                $above[] = $selected;
             }
         }
 
@@ -152,34 +134,25 @@ class ConfiguratorLoaderDecorator extends ProductConfiguratorLoader
     }
 
     /**
-     * Property groups above each group: primary groups in display order, then secondary groups.
+     * Configured property groups of the product in display order.
      *
-     * @param list<string> $secondary
-     *
-     * @return array<string, array<string, true>> group ID => IDs of the groups above as keys
+     * @return list<string>
      */
-    private function higherGroups(PropertyGroupCollection $groups, array $secondary): array
+    private function levels(PropertyGroupCollection $groups, SalesChannelContext $context): array
     {
-        $ids = array_values($groups->getIds());
-        $ordered = [...array_diff($ids, $secondary), ...array_intersect($ids, $secondary)];
-
-        $result = [];
-        $above = [];
-        foreach ($ordered as $id) {
-            $result[$id] = $above;
-            $above[$id] = true;
-        }
-
-        return $result;
+        return array_values(array_intersect(
+            $groups->getIds(),
+            $this->config->getHierarchyGroupIds($context->getSalesChannelId())
+        ));
     }
 
     /**
-     * @param list<list<string>> $available
-     * @param array<string> $required
+     * @param list<list<string>> $combinations
+     * @param list<string> $required
      */
-    private function existsAvailable(array $available, array $required): bool
+    private function exists(array $combinations, array $required): bool
     {
-        foreach ($available as $optionIds) {
+        foreach ($combinations as $optionIds) {
             if (array_diff($required, $optionIds) === []) {
                 return true;
             }

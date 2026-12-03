@@ -16,37 +16,27 @@ class SecondaryGroupConfig
     }
 
     /**
-     * IDs of the property groups that are configured as secondary.
+     * IDs of the property groups that form the hierarchy. The order of the levels is the display order.
      *
      * @return list<string>
      */
-    public function getSecondaryGroupIds(?string $salesChannelId): array
+    public function getHierarchyGroupIds(?string $salesChannelId): array
     {
-        $ids = $this->systemConfig->get(self::PREFIX . 'secondaryGroups', $salesChannelId);
-
-        return \is_array($ids) ? array_values(array_filter($ids, 'is_string')) : [];
+        return $this->getIds('hierarchyGroups', $salesChannelId);
     }
 
     /**
-     * Whether non-matching secondary values are removed (true) or only greyed out (false).
+     * IDs of the property groups that are left out of the listing filter and the product search.
+     *
+     * @return list<string>
      */
-    public function hideUnavailable(?string $salesChannelId): bool
+    public function getExcludedGroupIds(?string $salesChannelId): array
     {
-        $value = $this->systemConfig->get(self::PREFIX . 'hideUnavailableSecondary', $salesChannelId);
-
-        return $value === null ? true : (bool) $value;
+        return $this->getIds('excludedGroups', $salesChannelId);
     }
 
     /**
-     * Whether the properties form a hierarchy: each one only depends on those displayed before it.
-     */
-    public function isHierarchical(?string $salesChannelId): bool
-    {
-        return (bool) $this->systemConfig->get(self::PREFIX . 'hierarchical', $salesChannelId);
-    }
-
-    /**
-     * Whether secondary property groups are removed from the listing filter.
+     * Whether the excluded property groups are removed from the listing filter.
      */
     public function hideInListingFilter(?string $salesChannelId): bool
     {
@@ -56,7 +46,7 @@ class SecondaryGroupConfig
     }
 
     /**
-     * Whether secondary values are left out of the product search keywords.
+     * Whether values of the excluded groups are left out of the product search keywords.
      * The search index is not built per sales channel, so only the global value is used.
      */
     public function excludeFromSearch(): bool
@@ -72,5 +62,15 @@ class SecondaryGroupConfig
     public function hideSoldOutCloseouts(?string $salesChannelId): bool
     {
         return $this->systemConfig->getBool('core.listing.hideCloseoutProductsWhenOutOfStock', $salesChannelId);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function getIds(string $key, ?string $salesChannelId): array
+    {
+        $ids = $this->systemConfig->get(self::PREFIX . $key, $salesChannelId);
+
+        return \is_array($ids) ? array_values(array_filter($ids, 'is_string')) : [];
     }
 }

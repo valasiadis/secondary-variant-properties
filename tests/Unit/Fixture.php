@@ -14,8 +14,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Valasiadis\SecondaryVariantProperties\Service\SecondaryGroupConfig;
 
 /**
- * Test product with three property groups:
- *   S (straightness, primary), P (spine, primary), W (weight, secondary)
+ * Test product with three levels: S (straightness) > P (spine) > W (weight)
  *
  * Variants (options, available):
  *   v1: s1 p1 w1  yes
@@ -40,7 +39,7 @@ final class Fixture
     public static function options(): array
     {
         $result = [];
-        foreach (['s1' => 'S', 's2' => 'S', 'p1' => 'P', 'p2' => 'P', 'w1' => 'W', 'w2' => 'W', 'w3' => 'W', 'w4' => 'W'] as $id => $group) {
+        foreach (['s1' => 'S', 's2' => 'S', 'p1' => 'P', 'p2' => 'P', 'w1' => 'W', 'w2' => 'W', 'w3' => 'W', 'w4' => 'W', 'x1' => 'X', 'x2' => 'X'] as $id => $group) {
             $option = new PropertyGroupOptionEntity();
             $option->setId($id);
             $option->setGroupId($group);
@@ -53,10 +52,13 @@ final class Fixture
         return $result;
     }
 
-    public static function groups(): PropertyGroupCollection
+    /**
+     * @param list<string> $ids
+     */
+    public static function groups(array $ids = ['S', 'P', 'W']): PropertyGroupCollection
     {
         $collection = new PropertyGroupCollection();
-        foreach (['S', 'P', 'W'] as $groupId) {
+        foreach ($ids as $groupId) {
             $group = new PropertyGroupEntity();
             $group->setId($groupId);
             $group->setName($groupId);
@@ -119,37 +121,30 @@ final class Fixture
     }
 
     /**
-     * @param list<string> $secondary
+     * @param list<string> $hierarchy
      */
-    public static function config(array $secondary = ['W'], bool $hide = true, bool $hideCloseouts = false, bool $excludeFromSearch = true, bool $hideInFilter = true, bool $hierarchical = false): SecondaryGroupConfig
+    public static function config(array $hierarchy = ['S', 'P', 'W'], bool $hideCloseouts = false, bool $excludeFromSearch = true, bool $hideInFilter = true): SecondaryGroupConfig
     {
-        return new class($secondary, $hide, $hideCloseouts, $excludeFromSearch, $hideInFilter, $hierarchical) extends SecondaryGroupConfig {
+        return new class($hierarchy, $hideCloseouts, $excludeFromSearch, $hideInFilter) extends SecondaryGroupConfig {
             /**
-             * @param list<string> $secondary
+             * @param list<string> $hierarchy
              */
             public function __construct(
-                private readonly array $secondary,
-                private readonly bool $hide,
+                private readonly array $hierarchy,
                 private readonly bool $hideCloseouts,
                 private readonly bool $exclude,
                 private readonly bool $hideInFilter,
-                private readonly bool $hierarchical,
             ) {
             }
 
-            public function getSecondaryGroupIds(?string $salesChannelId): array
+            public function getHierarchyGroupIds(?string $salesChannelId): array
             {
-                return $this->secondary;
+                return $this->hierarchy;
             }
 
-            public function hideUnavailable(?string $salesChannelId): bool
+            public function getExcludedGroupIds(?string $salesChannelId): array
             {
-                return $this->hide;
-            }
-
-            public function isHierarchical(?string $salesChannelId): bool
-            {
-                return $this->hierarchical;
+                return ['W'];
             }
 
             public function hideInListingFilter(?string $salesChannelId): bool

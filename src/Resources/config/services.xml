@@ -20,6 +20,7 @@
             <argument type="service" id="Valasiadis\SecondaryVariantProperties\Service\SecondaryGroupConfig"/>
             <argument type="service" id="sales_channel.product.repository"/>
             <argument type="service" id="Shopware\Core\Content\Product\SalesChannel\ProductCloseoutFilterFactory"/>
+            <argument type="service" id="Shopware\Core\Content\Product\SalesChannel\Detail\ProductConfiguratorLoader"/>
         </service>
 
         <service id="Valasiadis\SecondaryVariantProperties\Subscriber\ListingFilterSubscriber">
